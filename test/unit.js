@@ -155,6 +155,41 @@ test('Verify Webhook Signature Verification function', function testWebhookSigna
   t.ok(Smartpay.verifyWebhookSignature({ data, signature, secret }));
 });
 
+test('Reject invalid webhook signature', function testWebhookSignatureReject(t) {
+  t.plan(3);
+
+  // eslint-disable-next-line max-len
+  const data = `1653028612220.{"id":"evt_test_dwPfFKu5iSEKyHR2LFj9Lx","object":"event","createdAt":1653028523052,"test":true,"eventData":{"type":"payment.created","version":"2022-02-18","data":{"id":"payment_test_35LxgmF5KM22XKG38BjpJg","object":"payment","test":true,"createdAt":1653028523020,"updatedAt":1653028523020,"amount":200,"currency":"JPY","order":"order_test_RiYq2rthzRHrkKVGeucSwn","reference":"order_ref_1234567","status":"processed","metadata":{}}}}`;
+  const secret = 'gybcsjixKyBW2d4z6iNPlaYzHUMtawnodwZt3W0q';
+  const validSignature =
+    '68007ada8485ea0ceca7c5e879ae860a50412b7af95ab8e81b32a3e13f3c0832';
+
+  // Wrong signature of the same length must be rejected.
+  const wrongSignature =
+    `${validSignature.slice(0, -1)}0` === validSignature
+      ? `${validSignature.slice(0, -1)}1`
+      : `${validSignature.slice(0, -1)}0`;
+
+  t.notOk(
+    Smartpay.verifyWebhookSignature({ data, signature: wrongSignature, secret })
+  );
+
+  // A signature shorter than the expected one must be rejected (and must not
+  // throw from the constant-time comparison, which requires equal lengths).
+  t.notOk(
+    Smartpay.verifyWebhookSignature({ data, signature: 'deadbeef', secret })
+  );
+
+  // A signature longer than the expected one must be rejected.
+  t.notOk(
+    Smartpay.verifyWebhookSignature({
+      data,
+      signature: `${validSignature}00`,
+      secret,
+    })
+  );
+});
+
 test('Test retry policy', async function testRetryPolicy(t) {
   t.plan(2);
 

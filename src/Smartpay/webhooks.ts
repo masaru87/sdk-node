@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 
 import basex from 'base-x';
 // eslint-disable-next-line import/no-extraneous-dependencies
@@ -187,7 +187,20 @@ const webhooksMixin = <T extends Constructor>(Base: T) => {
         secret,
       });
 
-      return signature === calculatedSignature;
+      const signatureBuffer = Buffer.from(signature, 'utf8');
+      const calculatedSignatureBuffer = Buffer.from(
+        calculatedSignature,
+        'utf8'
+      );
+
+      // Compare in constant time to avoid leaking the expected signature
+      // through timing differences. timingSafeEqual requires equal-length
+      // inputs, so a length mismatch is an early (safe) rejection.
+      if (signatureBuffer.length !== calculatedSignatureBuffer.length) {
+        return false;
+      }
+
+      return timingSafeEqual(signatureBuffer, calculatedSignatureBuffer);
     }
 
     static expressWebhookMiddleware(secret: string | Function) {
